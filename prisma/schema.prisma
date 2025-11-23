@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id             Int        @id @default(autoincrement())
+  nome           String
+  email          String     @unique
+  telefone       String?
+  senhaHash      String
+  tipo           UserType
+  data_nascimento DateTime?
+  observacoes    String?
+  
+  // Relações
+  paciente       Paciente?
+  psicologa      Psicologa?
+  
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@map("usuarios")
+}
+
+model Paciente {
+  id        Int    @id @default(autoincrement())
+  usuarioId Int    @unique
+  cpf       String?
+  endereco  String?
+  
+  // Relações
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  consultas Consulta[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("pacientes")
+}
+
+model Psicologa {
+  id                 Int       @id @default(autoincrement())
+  usuarioId          Int       @unique
+  crp                String?
+  especialidades     String?
+  formacaoAcademica  String?   
+  abordagemTerapeutica String? 
+  bio                String?
+  
+  // Relações
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  horarios  Horario[]
+  bloqueios Bloqueio[]
+  consultas Consulta[]
+  servicos  Servico[] 
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("psicologas")
+}
+
+model Servico {
+  id           Int      @id @default(autoincrement())
+  psicologaId  Int
+  nome         String   // "Terapia Individual", "Terapia Online", etc.
+  descricao    String?  // Descrição detalhada do serviço
+  valor        Float    // Valor da sessão
+  duracaoMin   Int?     // Duração em minutos (opcional)
+  
+  // Relações
+  psicologa    Psicologa @relation(fields: [psicologaId], references: [id], onDelete: Cascade)
+  consultas    Consulta[]
+  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("servicos")
+}
+
+model Horario {
+  id          Int      @id @default(autoincrement())
+  psicologaId Int
+  diaSemana   Int      // 0 = domingo ... 6 = sábado
+  inicio      String   // "09:00"
+  fim         String   // "17:00"
+  intervaloMin Int?
+  psicologa   Psicologa @relation(fields: [psicologaId], references: [id], onDelete: Cascade)
+
+  @@map("horarios")
+}
+
+model Bloqueio {
+  id          Int      @id @default(autoincrement())
+  psicologaId Int
+  inicio      DateTime
+  fim         DateTime
+  motivo      String?
+  psicologa   Psicologa @relation(fields: [psicologaId], references: [id], onDelete: Cascade)
+
+  @@map("bloqueios")
+}
+
+model Consulta {
+  id           Int       @id @default(autoincrement())
+  pacienteId   Int
+  psicologaId  Int
+  servicoId    Int?      
+  data         DateTime
+  status       ConsultaStatus @default(MARCADA)
+  tipo         TipoConsulta   @default(PRESENCIAL)
+  observacoes  String?
+  pagamento    Pagamento?
+  
+  // Relações
+  paciente     Paciente  @relation(fields: [pacienteId], references: [id], onDelete: Cascade)
+  psicologa    Psicologa @relation(fields: [psicologaId], references: [id], onDelete: Cascade)
+  servico      Servico?  @relation(fields: [servicoId], references: [id]) // NOVA RELAÇÃO
+  
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("consultas")
+}
+
+model Pagamento {
+  id          Int       @id @default(autoincrement())
+  consultaId  Int       @unique
+  status      PagamentoStatus @default(PENDENTE)
+  valor       Float
+  metodo      String?
+  comprovante String?
+  consulta    Consulta  @relation(fields: [consultaId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("pagamentos")
+}
+
+enum UserType {
+  PACIENTE
+  PSICOLOGA
+}
+
+enum ConsultaStatus {
+  MARCADA
+  CONFIRMADA
+  CONCLUIDA
+  CANCELADA
+  REMARCADA
+}
+
+enum TipoConsulta {
+  PRESENCIAL
+  ONLINE
+}
+
+enum PagamentoStatus {
+  PENDENTE
+  PAGO
+  CANCELADO
+  REEMBOLSADO
+}
